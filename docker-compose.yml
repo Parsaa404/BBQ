@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # Database Service
+  db:
+    image: postgres:15-alpine
+    container_name: bbq_db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgrespassword123
+      POSTGRES_DB: bbq_menu
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # NestJS Backend API Service
+  backend:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+    container_name: bbq_backend
+    restart: always
+    environment:
+      DATABASE_URL: postgresql://postgres:postgrespassword123@db:5432/bbq_menu?schema=public
+      PORT: 5000
+      JWT_SECRET: super-secret-bbq-key-change-in-production-123456
+      JWT_EXPIRES_IN: 7d
+      FRONTEND_URL: http://localhost:3000
+      API_URL: http://localhost:5000
+      SEED_ADMIN_EMAIL: admin@bbqmenu.com
+      SEED_ADMIN_PASSWORD: AdminPassword123!
+    ports:
+      - '5000:5000'
+    depends_on:
+      - db
+    volumes:
+      # Persistent volume for local uploaded images
+      - uploads_data:/usr/src/app/uploads
+
+  # Next.js Frontend Service
+  frontend:
+    build:
+      context: ./apps/frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:5000
+    container_name: bbq_frontend
+    restart: always
+    ports:
+      - '3000:3000'
+    depends_on:
+      - backend
+    environment:
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: http://localhost:5000
+
+volumes:
+  postgres_data:
+  uploads_data:
